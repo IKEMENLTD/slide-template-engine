@@ -507,3 +507,11 @@
 - 鍵：**先方の鍵を設定画面で入れる**（ユーザー判断）。`data/settings.json`（権限 600）にだけ置き、画面には末尾4文字しか返さない。月の上限を超えたら作成と AI の直しを止める。
 - 置き場所：**いまはこの PC で動かすだけ（費用0）。** 完成後に先方のアカウントと鍵をつなぐ（ユーザー判断）。どこでも動くように、画面・API・LibreOffice を1つにした箱（`docker/app/Dockerfile`。描画は箱の中の soffice＝`SLIDEGEN_RENDER=local`）を用意した。社外に出すときは `SLIDEGEN_PASSWORD` を必ず入れる。
 - 開発の間だけ、鍵が無くても `SLIDEGEN_DEV_AI=claude-cli` でこの PC の `claude -p` を使う（D-019 と同じ。先方の環境では設定しない）。
+
+## D-039 Render から Alibaba Cloud（apps.ikemen.ltd）へ移す準備をした（2026-12-04）
+
+- 会社の載せ場（ikemen-server の apps-platform）の決まりに合わせた：`ikemen-app.toml`・`compose.yaml`・`.github/workflows/ci.yml`。像は Render と同じ `docker/app/Dockerfile` を札の dockerfile で指す（直下に複製しない）。
+- `/health` を足した。載せ場と healthcheck はパスワードも公開の名前も知らずに叩くので、宛先の検査とパスワードの**手前で** "ok" だけを返す（設定・顧客の情報・版は返さない）。順番を試験で確かめられるよう、守りを `src/app/guard.ts` に切り出した。
+- 載せ場は古い組み立て（DOCKER_BUILDKIT=0）で、`docker/app/Dockerfile.dockerignore` を読まず直下の `.dockerignore` だけを使う。直下は `*`・`!fonts/`（描画用の箱のため）だったので、アプリの箱には fonts/ しか渡らず組み立てが落ちることを実測で確かめた。直下をアプリの箱と同じ中身にし、描画用の箱は `docker/render/Dockerfile.dockerignore` で fonts/ だけに絞った（BuildKit で中身が fonts だけなのを確かめた）。
+- CI の入れ物の中では描画用の箱を動かせないので、描画の試験3本を `SLIDEGEN_SKIP_RENDER_TESTS=1` で外す（`test/helpers.ts` の SKIP_RENDER）。手元の既定は外さない。描画そのものは CI の「像が起きて」の段で、像の中の LibreOffice が見本を描く。
+- compose の environment には SLIDEGEN_PASSWORD・SLIDEGEN_HOSTS を書かない（env ファイルより強く、載せ場の値を上書きするため）。

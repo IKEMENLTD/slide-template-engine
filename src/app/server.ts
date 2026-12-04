@@ -3,12 +3,12 @@
  *   npm run app        → http://127.0.0.1:8787
  * 画面は web/ を Vite で組んだもの（web/dist）を配る。API は /api/*。
  * SLIDEGEN_PASSWORD を入れると、画面と API にパスワード（Basic 認証）をかける（社外に出すときは必須）。
+ * /health だけはパスワードと宛先の検査の手前で "ok" を返す（載せ場・healthcheck 用。src/app/guard.ts）。
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { serve } from '@hono/node-server';
 import { Hono, type Context } from 'hono';
-import { basicAuth } from 'hono/basic-auth';
 import { HTTPException } from 'hono/http-exception';
 import { bodyLimit } from 'hono/body-limit';
 import mammoth from 'mammoth';
@@ -16,6 +16,7 @@ import { aiRevise, changeType, checkDraft, ensurePdf, pagesView, replacePhoto, s
 import { createRun, deleteRun, estimateSeconds, estimateUsd, listRuns, monthCostUsd, recommendedSlides, recoverOnBoot, resumeRun, runDir, runView } from './runs.js';
 import { AppError, publicSettings, readSettings, ROOT, writeSettings } from './settings.js';
 import { ensureThumbs, getTemplate, listTemplates, typeThumb } from './templates.js';
+import { guard } from './guard.js';
 
 const app = new Hono();
 const WEB = path.join(ROOT, 'web', 'dist');
@@ -27,25 +28,8 @@ if (!process.env.SLIDEGEN_PASSWORD && !['127.0.0.1', '::1', 'localhost'].include
   console.error(`HOST=${hostname} で開くときは SLIDEGEN_PASSWORD が必要です（パスワード無しでは起動しません）`);
   process.exit(1);
 }
-// 開いてよい宛先（Host）。この PC の名前と、公開するときに SLIDEGEN_HOSTS（カンマ区切り）で足した名前だけ。
-// ほかのサイトの画面から、この API を勝手に呼ばせない（DNS リバインディングと、別のサイトからの書き換えを断る）
-const allowedHosts = new Set(['127.0.0.1', 'localhost', '[::1]', ...(process.env.SLIDEGEN_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean)]);
-app.use('*', async (c, next) => {
-  const host = (c.req.header('host') ?? '').toLowerCase();
-  const name = host.replace(/:\d+$/, '');
-  if (!allowedHosts.has(name)) return c.json({ error: 'この宛先からは開けません' }, 421);
-  if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
-    const site = c.req.header('sec-fetch-site');
-    const origin = c.req.header('origin');
-    if (site && site !== 'same-origin' && site !== 'none') return c.json({ error: '別のサイトからの操作は受け付けません' }, 403);
-    if (origin && new URL(origin).host.toLowerCase() !== host) return c.json({ error: '別のサイトからの操作は受け付けません' }, 403);
-  }
-  await next();
-});
-
-if (process.env.SLIDEGEN_PASSWORD) {
-  app.use('*', basicAuth({ username: process.env.SLIDEGEN_USER ?? 'slidegen', password: process.env.SLIDEGEN_PASSWORD }));
-}
+// 具合の道（/health）→ 宛先（SLIDEGEN_HOSTS）の検査 → パスワードの順に掛ける（src/app/guard.ts）
+guard(app, { hosts: (process.env.SLIDEGEN_HOSTS ?? '').split(','), password: process.env.SLIDEGEN_PASSWORD, user: process.env.SLIDEGEN_USER });
 
 app.onError((e, c) => {
   // パスワードの確認で断ったとき（401）は、そのまま返す

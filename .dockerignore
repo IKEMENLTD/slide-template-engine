@@ -1,2 +1,12 @@
-*
-!fonts/
+# 直下の除外。古い組み立て（DOCKER_BUILDKIT=0。Alibaba Cloud の載せ場）は Dockerfile ごとの
+# 除外（docker/*/Dockerfile.dockerignore）を読まず、これだけを使う。アプリの箱（docker/app）は
+# リポジトリ全体が要るので、docker/app/Dockerfile.dockerignore と同じ中身にしておく（片方を直したらもう片方も）。
+# 描画用の箱（docker/render）は fonts/ だけでよいので docker/render/Dockerfile.dockerignore で絞る。
+node_modules
+data
+out
+web/dist
+.git
+docs/source
+.env
+.env.*

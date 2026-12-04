@@ -1,0 +1,17 @@
+# 載せ場の札（ikemen-server の apps-platform が読む）。main に入れると https://slidegen-studio.apps.ikemen.ltd に出る。
+# name は箱の登録表（/etc/ikemen-apps/apps.toml）の名前と同じにする（違うと載せない＝違う repo をつながない守り）
+name = "slidegen-studio"
+# 主の入れ物（app）のメモリの上限（1アプリの最大）。PPTX を PDF・PNG にする描画で LibreOffice（soffice）を
+# 入れ物の中で起こし、写真の加工（sharp）も同じ入れ物で行うので、雛形の 256m では足りない。
+# 箱の登録表の memory も 1024m にしておく（登録表より大きくはできない）
+memory = "1024m"
+# 具合の道：パスワード（SLIDEGEN_PASSWORD）と宛先の検査（SLIDEGEN_HOSTS）の手前で "ok" だけを返す（src/app/guard.ts）
+health = "/health"
+# 入れ物の定義（app 1つ・/data は名前つきの置き場）
+compose = "compose.yaml"
+service = "app"
+# 像は Render と同じ docker/app/Dockerfile を使う（直下に複製しない）。組み立ての範囲はリポジトリ全体
+dockerfile = "docker/app/Dockerfile"
+context = "."
+# 起きてから具合の道が答えるまで待つ秒（起動時に見本の描画で LibreOffice が動くので余裕を持たせる）
+health_timeout = 180
