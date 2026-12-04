@@ -24,7 +24,7 @@ import { checkDraft, saveText, undo, versions, pagesView } from '../src/app/edit
 import { createRun, presentIssues, recommendedSlides, runView } from '../src/app/runs.js';
 import { AppError, publicSettings, readSettings, writeSettings } from '../src/app/settings.js';
 import { plainText, slotLabel } from '../src/app/words.js';
-import { fakeGenerator, photoAwareFake, ROOT, TEMPLATE } from './helpers.js';
+import { fakeGenerator, photoAwareFake, ROOT, SKIP_RENDER, TEMPLATE } from './helpers.js';
 
 afterAll(() => rmSync(DATA, { recursive: true, force: true }));
 
@@ -104,7 +104,7 @@ describe('仕上げ（文字を直す→そのページだけ描き直す→元�
     expect(fine.fits['txt.headline'].ok).toBe(true);
   });
 
-  it('反映すると設計図・PPTX・そのページの画像が変わり、版が残る。元に戻すと元の文言に戻る', async () => {
+  it.skipIf(SKIP_RENDER)('反映すると設計図・PPTX・そのページの画像が変わり、版が残る。元に戻すと元の文言に戻る', async () => {
     const plan0 = JSON.parse(readFileSync(path.join(dir, 'deck-plan.json'), 'utf8')) as DeckPlan;
     const old = plan0.pages[1].slots['txt.headline'];
     const res = await saveText(id, 2, { 'txt.headline': '試験で直した見出し' });

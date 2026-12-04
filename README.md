@@ -49,3 +49,27 @@ npm run app            # http://127.0.0.1:8787 を開く
 - 「設定」で Claude の鍵（必須）と OpenAI の鍵（写真を作るとき）を入れる。資料・設定は `data/` に置く（版管理しない）。
 - 箱で動かす：`docker build -f docker/app/Dockerfile -t slidegen-app .` → `docker run -p 8787:8787 -v slidegen-data:/data -e SLIDEGEN_PASSWORD=… -e SLIDEGEN_HOSTS=<公開に使う名前> slidegen-app`（パスワード無しでは起動しない。SLIDEGEN_HOSTS 以外の宛先と、別のサイトからの操作は断る）
 - 作りの説明は docs/DECISIONS.md の D-038。
+
+## Alibaba Cloud（apps.ikemen.ltd）への移行
+
+Render（サービス名 slidegen-studio）から、会社の Alibaba Cloud の載せ場へ移す準備。公開先は **https://slidegen-studio.apps.ikemen.ltd**。main に入れて CI（`.github/workflows/ci.yml`）が通ると載る。Render 側の `docker/app/Dockerfile` はそのまま使う（直下に複製しない）。
+
+- 札：`ikemen-app.toml`（name＝slidegen-studio・memory＝1024m・health＝/health・dockerfile＝docker/app/Dockerfile・context＝.）
+- 入れ物：`compose.yaml`（PORT=8080・HOST=0.0.0.0・SLIDEGEN_DATA=/data、名前つきの置き場 slidegen-data を /data に）
+- 具合の道：`/health`（パスワードと宛先の検査の手前で "ok" だけを返す。`src/app/guard.ts`）
+- 古い組み立て（DOCKER_BUILDKIT=0）は `docker/app/Dockerfile.dockerignore` を読まず直下の `.dockerignore` だけを使うので、両方を同じ中身にしてある（片方を直したらもう片方も）
+- 手元で compose を試す時は、版管理しない `compose.override.yaml` に SLIDEGEN_PASSWORD などを書いて `docker compose up --build`
+
+箱の env ファイル（`/etc/ikemen-apps/env/slidegen-studio.env`）に入れる環境変数（値はリポジトリに書かない）：
+
+- `SLIDEGEN_PASSWORD`：画面と API のパスワード（無いと起動しない）
+- `SLIDEGEN_USER`：パスワードの利用者名（既定 slidegen）
+- `SLIDEGEN_HOSTS`：**新しい名前 `slidegen-studio.apps.ikemen.ltd` を入れる必要がある**（入れないと画面が 421 で開けない。移行の間は Render の名前とカンマで並べてよい）
+- `SLIDEGEN_DATA`：/data（compose で指定済み。変えない）
+
+移す前に相談すること：
+
+- **/data のディスクの移し方と、移行中の更新の扱い**：runs（作った資料）・cache（見本の描画）・settings.json を Render のディスクから名前つきの置き場へ写す。写している間に Render 側で作られた資料をどうするか（止める時間を決める・差分を写し直す）
+- **LibreOffice の重さ**：描画で soffice を起こすので memory は上限の 1024m。同時に何人も描くと足りない恐れ。箱の登録表の memory も 1024m にする
+- **裏で動く生成処理**：資料の作成はサーバーの中で裏で動く（作成中に版を入れ替えると止まり、次の起動で「続きから」になる）。main に入れる時間帯をどうするか
+- **API キーの置き方**：Claude・OpenAI の鍵は画面から入れて `/data/settings.json`（権限 600）に保存する方式。秘密は箱の env ファイルに置くという載せ場の方針とどう合わせるか（このままにするか、env から読む形に変えるか）

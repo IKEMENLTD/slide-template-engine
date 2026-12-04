@@ -15,7 +15,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { build } from '../src/run/build.js';
 import { readDeckTexts } from '../src/check/deck-check.js';
 import type { DeckPlan } from '../src/plan/schema.js';
-import { fakeGenerator, photoAwareFake, ROOT, TEMPLATE } from './helpers.js';
+import { fakeGenerator, photoAwareFake, ROOT, SKIP_RENDER, TEMPLATE } from './helpers.js';
 
 const FIX = path.join(ROOT, 'test/fixtures/short');
 const outline = readFileSync(path.join(FIX, 'outline.json'), 'utf8');
@@ -159,7 +159,7 @@ describe('大見出しの明朝（設定 headline.mincho。16章 #3）', () => {
   });
 });
 
-describe('E段：見た目の採点で指摘されたページだけを作り直す（描画は Docker）', () => {
+describe.skipIf(SKIP_RENDER)('E段：見た目の採点で指摘されたページだけを作り直す（描画は Docker）', () => {
   it('指摘のあったページだけが変わり、他のページはスライドの中身が1バイトも変わらない', async () => {
     const t = photoAwareFake([outline, draft]);
     const orig = t.complete.bind(t);

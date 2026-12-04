@@ -1,0 +1,3 @@
+# 描画用の箱は fonts/ だけを使う（BuildKit はこれを直下の .dockerignore より優先する）
+*
+!fonts/
