@@ -1,0 +1,104 @@
+# 試験（CI）：push と pull request で回す。main で全部が通ったら合格の札 refs/tags/ci-pass/<commit> を置く。
+# 箱の載せ場（ikemen-server の apps-platform・2分ごと）は、この札のある main の commit だけを
+# https://slidegen-studio.apps.ikemen.ltd に載せる（札が無い commit は載せずに待つ）。
+# 秘密は1つも使わない。札を置く係だけ contents: write（札を置くだけ）。
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # main は途中で止めない（札が抜けた commit を作らない）
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  test:
+    name: 試験と像
+    # 同じ repo の枝からの pull request は push の回と同じ commit を試す＝2回回さない
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 札（ikemen-app.toml）の形
+        run: |
+          python3 - <<'PY'
+          import os, re, sys, tomllib
+          m = tomllib.load(open("ikemen-app.toml", "rb"))
+          name = m.get("name", "")
+          ok = re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?", name or "") is not None
+          ok &= re.fullmatch(r"[0-9]{1,6}[mMgG]", m.get("memory", "256m")) is not None
+          ok &= str(m.get("health", "/health")).startswith("/")
+          ok &= os.path.isfile(os.path.join(m.get("context", "."), m.get("dockerfile", "Dockerfile")))
+          print(f"name={name} memory={m.get('memory', '256m')} health={m.get('health', '/health')} dockerfile={m.get('dockerfile', 'Dockerfile')}")
+          sys.exit(0 if ok else "札の name・memory・health・dockerfile の形が違う")
+          PY
+
+      # 描画（LibreOffice。描画用の箱を docker run する）の試験は、この入れ物の中では動かせないので
+      # SLIDEGEN_SKIP_RENDER_TESTS=1 で外す（test/helpers.ts の SKIP_RENDER）。描画は次の「像が起きて」の段で
+      # 像の中の LibreOffice が見本を描くことで通しで動く
+      - name: 型の検査と試験（像と同じ Node で）
+        run: docker run --rm -v "$PWD:/w" -w /w -e SLIDEGEN_SKIP_RENDER_TESTS=1 node:22.20.0-bookworm-slim sh -c "npm ci && npm run typecheck && npm test"
+
+      - name: 像を作る（箱と同じく古い組み立てで＝BuildKit の構文が混ざっていたらここで落ちる）
+        env:
+          DOCKER_BUILDKIT: "0"
+        run: |
+          set -eu
+          dockerfile=$(python3 -c 'import tomllib; print(tomllib.load(open("ikemen-app.toml", "rb")).get("dockerfile", "Dockerfile"))')
+          context=$(python3 -c 'import tomllib; print(tomllib.load(open("ikemen-app.toml", "rb")).get("context", "."))')
+          docker build -f "$dockerfile" -t app-ci "$context"
+
+      - name: 像が起きて具合の道が 2xx・3xx を返すか
+        run: |
+          set -eu
+          health=$(python3 -c 'import tomllib; print(tomllib.load(open("ikemen-app.toml", "rb")).get("health", "/health"))')
+          # SLIDEGEN_PASSWORD は CI だけのダミー（秘密ではない）。無いと 0.0.0.0 では起動しない
+          docker run -d --name app-ci -e PORT=8080 -e APP_NAME=ci -e APP_VERSION="${GITHUB_SHA::12}" \
+            -e SLIDEGEN_PASSWORD=ci-only -e SLIDEGEN_HOSTS=127.0.0.1 -p 127.0.0.1:8080:8080 app-ci
+          for i in $(seq 1 90); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080${health}" || true)
+            case "$code" in 2??|3??)
+              echo "具合の道 ${health} が ${code}（${i} 秒）"
+              # 守りが外れていないこと（パスワード無しの API は 401）
+              api=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080/api/state" || true)
+              docker rm -f app-ci >/dev/null
+              [ "$api" = 401 ] || { echo "パスワード無しの /api/state が ${api}（401 のはず）"; exit 1; }
+              exit 0 ;;
+            esac
+            sleep 1
+          done
+          echo "具合の道 ${health} が答えない（最後 ${code}）"
+          docker logs --tail 50 app-ci
+          exit 1
+
+  mark:
+    name: main の合格の札
+    needs: [test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write                     # 札（refs/tags/ci-pass/<commit>）を置くだけ
+    steps:
+      - name: ci-pass/<commit> の札を置く
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          ref="tags/ci-pass/${GITHUB_SHA}"
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/${ref}" >/dev/null 2>&1; then
+            echo "札はもうある：${ref}"
+          else
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/${ref}" -f sha="${GITHUB_SHA}" >/dev/null
+            echo "札を置いた：${ref}（2分ほどで箱が載せる）"
+          fi

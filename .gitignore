@@ -17,3 +17,6 @@ data/
 web/dist/
 .scratch/
 .cache/
+
+# 手元で compose を試す時のパスワードなど（版管理しない）
+compose.override.yaml

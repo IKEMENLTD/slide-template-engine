@@ -10,6 +10,12 @@ export const ROOT = path.join(import.meta.dirname, '..');
 export const TEMPLATE = path.join(ROOT, 'templates/provisional.pptx');
 export const CONFIG = loadConfig(path.join(ROOT, 'templates/provisional.config.json'));
 
+/**
+ * 描画（LibreOffice。既定は Docker の描画用の箱）が要る試験を外すか。CI（Docker の中で npm test を回す）では
+ * 描画用の箱を動かせないので SLIDEGEN_SKIP_RENDER_TESTS=1 で外す。手元の既定は外さない。
+ */
+export const SKIP_RENDER = process.env.SLIDEGEN_SKIP_RENDER_TESTS === '1';
+
 /** 仮テンプレートと設定から型カタログを作る（試験用） */
 export async function buildFixtureCatalog() {
   const { catalog, problems } = buildCatalog(await readTemplate(readFileSync(TEMPLATE)), CONFIG, {

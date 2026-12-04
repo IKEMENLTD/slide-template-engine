@@ -1,0 +1,32 @@
+# 入れ物の定義。手元で試す時は `docker compose up --build`（http://127.0.0.1:8080）。
+# 載せ場（箱）はこれに上書きを重ねる：image を自分で作った像に・メモリの上限（ikemen-app.toml の memory）・網・env ファイル・
+# 記録の大きさ。ports は載せ場では外される（入口は https://slidegen-studio.apps.ikemen.ltd だけ）。
+# SLIDEGEN_PASSWORD・SLIDEGEN_USER・SLIDEGEN_HOSTS はここに書かない（environment は env ファイルより強く、
+# 載せ場の箱の /etc/ikemen-apps/env/slidegen-studio.env の値を上書きしてしまうため）。
+# 手元で試す時は、版管理しない compose.override.yaml（docker compose が自動で重ねる）に書く：
+#   services: { app: { environment: { SLIDEGEN_PASSWORD: "手元用の値", SLIDEGEN_HOSTS: "127.0.0.1" } } }
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/app/Dockerfile   # Render と同じ像（直下に複製しない）
+    image: ${APP_IMAGE:-slidegen-studio:local}
+    ports:
+      - "127.0.0.1:8080:8080"   # 手元で試す時だけ。載せ場では消える
+    environment:
+      PORT: "8080"
+      HOST: "0.0.0.0"
+      SLIDEGEN_DATA: /data
+      SLIDEGEN_RENDER: local
+    volumes:
+      - slidegen-data:/data     # 資料（runs）・見本の描画（cache）・設定（settings.json）。版を替えても残す
+    healthcheck:
+      # 像（node:22-bookworm-slim）には wget・curl が無いので node で叩く
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  slidegen-data:

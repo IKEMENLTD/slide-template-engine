@@ -38,6 +38,8 @@ const allowedHosts = new Set(['127.0.0.1', 'localhost', '[::1]', ...(process.env
 // 画面の言語（X-UI-Lang）。その要求の間、画面に返す言葉をこの言語で作る
 const uiLang = (c: Context) => langFromHeader(c.req.header('x-ui-lang'));
 const fail = (c: Context, key: ErrorKey, status: 403 | 404 | 413 | 421 | 500, params?: Record<string, string>) => c.json({ error: errorText(key, uiLang(c), params) }, status);
+// 具合の道：載せ場と healthcheck はパスワードも公開の名前も知らずに叩くので、宛先の検査とパスワードの手前で "ok" だけを返す
+app.get('/health', (c) => c.text('ok', 200, { 'cache-control': 'no-store' }));
 app.use('*', (c, next) => runWithLang(uiLang(c), next));
 
 app.use('*', async (c, next) => {
