@@ -57,7 +57,7 @@ Render（サービス名 slidegen-studio）から、会社の Alibaba Cloud の�
 
 - 札：`ikemen-app.toml`（name＝slidegen-studio・memory＝1024m・health＝/health・dockerfile＝docker/app/Dockerfile・context＝.）
 - 入れ物：`compose.yaml`（PORT=8080・HOST=0.0.0.0・SLIDEGEN_DATA=/data、名前つきの置き場 slidegen-data を /data に）
-- 具合の道：`/health`（パスワードと宛先の検査の手前で "ok" だけを返す。`src/app/guard.ts`）
+- 具合の道：`/health`（パスワードと宛先の検査の手前で "ok" だけを返す。`src/app/server.ts`）
 - 古い組み立て（DOCKER_BUILDKIT=0）は `docker/app/Dockerfile.dockerignore` を読まず直下の `.dockerignore` だけを使うので、両方を同じ中身にしてある（片方を直したらもう片方も）
 - 手元で compose を試す時は、版管理しない `compose.override.yaml` に SLIDEGEN_PASSWORD などを書いて `docker compose up --build`
 

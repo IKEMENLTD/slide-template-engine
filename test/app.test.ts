@@ -129,7 +129,7 @@ describe('仕上げ（文字を直す→そのページだけ描き直す→元�
     await expect(undo(id)).rejects.toThrow(/戻せる直しがありません/);
   }, 180_000);
 
-  it('左右を入れ替える（D-042）：許した形だけ押せる。押すと向きが変わり、写真の枠が反対側へ移り、写真は切り抜き直す。元に戻すと戻る', async () => {
+  it.skipIf(SKIP_RENDER)('左右を入れ替える（D-042）：許した形だけ押せる。押すと向きが変わり、写真の枠が反対側へ移り、写真は切り抜き直す。元に戻すと戻る', async () => {
     const { orderedSlideParts, shapeBoxes } = await import('../src/assemble/mirror.js');
     const JSZip = (await import('jszip')).default;
     const view = pagesView(id);
